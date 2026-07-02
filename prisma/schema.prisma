@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  MASYARAKAT
+  KALING
+  KELURAHAN
+  SUPER_ADMIN
+}
+
+enum SubmissionStatus {
+  DIPROSES
+  VERIFIKASI_KALING
+  VERIFIKASI_KELURAHAN
+  SELESAI
+  DITOLAK
+}
+
+enum TimelineAction {
+  DIAJUKAN
+  DITERUSKAN_KE_KALING
+  DIVERIFIKASI_KALING
+  DITERUSKAN_KE_KELURAHAN
+  DIVALIDASI_KELURAHAN
+  DITOLAK_KALING
+  DITOLAK_KELURAHAN
+  SELESAI
+}
+
+model User {
+  id            String   @id @default(uuid())
+  namaLengkap   String   @map("nama_lengkap")
+  nik           String   @unique
+  email         String   @unique
+  noWhatsapp    String?  @map("no_whatsapp")
+  passwordHash  String   @map("password_hash")
+  role          Role     @default(MASYARAKAT)
+  domisili      String?
+  alamat        String?
+  tempatLahir   String?  @map("tempat_lahir")
+  tanggalLahir  String?  @map("tanggal_lahir")
+  jenisKelamin  String?  @map("jenis_kelamin")
+  agama         String?
+  pekerjaan     String?
+  area          String?  // Wilayah for Kaling/Kelurahan
+  isActive      Boolean  @default(true) @map("is_active")
+  isVerified    Boolean  @default(false) @map("is_verified")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  submissions         Submission[]       @relation("UserSubmissions")
+  assignedAsKaling    Submission[]       @relation("KalingAssigned")
+  assignedAsKelurahan Submission[]       @relation("KelurahanAssigned")
+  timelineActions     SubmissionTimeline[]
+  userDocuments       UserDocument[]
+  systemLogs          SystemLog[]
+
+  @@map("users")
+}
+
+model Service {
+  id              String   @id @default(uuid())
+  slug            String   @unique
+  name            String
+  tags            Json     @default("[]")
+  requirements    Json     @default("[]") // ["Fotokopi KTP", "Fotokopi KK"]
+  requirementKeys Json     @default("[]") @map("requirement_keys") // ["ktp", "kk"]
+  flow            String   // "Masyarakat → Kaling → Kelurahan"
+  flowSteps       Json     @default("[]") @map("flow_steps") // ["masyarakat","kaling","kelurahan"]
+  needsKaling     Boolean  @default(true) @map("needs_kaling")
+  needsKelurahan  Boolean  @default(true) @map("needs_kelurahan")
+  specificFields  Json     @default("[]") @map("specific_fields")
+  templateType    String?  @map("template_type")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  submissions Submission[]
+
+  @@map("services")
+}
+
+model Submission {
+  id               String           @id @default(uuid())
+  submissionNumber String           @unique @map("submission_number")
+  userId           String           @map("user_id")
+  serviceId        String           @map("service_id")
+  status           SubmissionStatus @default(DIPROSES)
+  formData         Json             @default("{}") @map("form_data")
+  assignedKalingId String?          @map("assigned_kaling_id")
+  assignedKelurahanId String?       @map("assigned_kelurahan_id")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  // Relations
+  user              User                @relation("UserSubmissions", fields: [userId], references: [id])
+  service           Service             @relation(fields: [serviceId], references: [id])
+  assignedKaling    User?               @relation("KalingAssigned", fields: [assignedKalingId], references: [id])
+  assignedKelurahan User?               @relation("KelurahanAssigned", fields: [assignedKelurahanId], references: [id])
+  documents         SubmissionDocument[]
+  timeline          SubmissionTimeline[]
+
+  @@map("submissions")
+}
+
+model SubmissionDocument {
+  id             String   @id @default(uuid())
+  submissionId   String   @map("submission_id")
+  documentKey    String   @map("document_key")
+  documentLabel  String   @map("document_label")
+  fileUrl        String   @map("file_url")
+  filePublicId   String?  @map("file_public_id")
+  fileName       String   @map("file_name")
+  fileType       String   @map("file_type")
+  fileSize       Int      @map("file_size")
+  isAutoAttached Boolean  @default(false) @map("is_auto_attached")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  // Relations
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@map("submission_documents")
+}
+
+model SubmissionTimeline {
+  id                String         @id @default(uuid())
+  submissionId      String         @map("submission_id")
+  actorId           String         @map("actor_id")
+  action            TimelineAction
+  note              String?
+  signedDocumentUrl String?        @map("signed_document_url")
+  signatureMethod   String?        @map("signature_method")
+  createdAt         DateTime       @default(now()) @map("created_at")
+
+  // Relations
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  actor      User       @relation(fields: [actorId], references: [id])
+
+  @@map("submission_timeline")
+}
+
+model UserDocument {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  documentKey  String   @map("document_key")
+  documentName String   @map("document_name")
+  fileUrl      String   @map("file_url")
+  filePublicId String?  @map("file_public_id")
+  fileName     String   @map("file_name")
+  fileType     String   @map("file_type")
+  fileSize     Int      @map("file_size")
+  isVerified   Boolean  @default(false) @map("is_verified")
+  uploadDate   DateTime @default(now()) @map("upload_date")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, documentKey])
+  @@map("user_documents")
+}
+
+model SystemLog {
+  id         String   @id @default(uuid())
+  actorId    String?  @map("actor_id")
+  action     String
+  entityType String?  @map("entity_type")
+  entityId   String?  @map("entity_id")
+  details    Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Relations
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@map("system_logs")
+}
