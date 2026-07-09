@@ -29,16 +29,16 @@ if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
 
+// CORS
+app.use(cors());
+
 // Limit requests from same API
 const limiter = rateLimit({
-  max: 100, // Limit each IP to 100 requests per windowMs
+  max: process.env.NODE_ENV === 'development' ? 10000 : 100, // Limit each IP to 10000 requests in dev
   windowMs: 15 * 60 * 1000, // 15 minutes
   message: 'Terlalu banyak permintaan dari IP ini, silakan coba lagi nanti.',
 });
 app.use('/api', limiter);
-
-// CORS
-app.use(cors());
 
 // Body parser
 app.use(express.json({ limit: '10kb' }));
@@ -76,7 +76,7 @@ app.use((err, req, res, next) => {
   const statusCode = err.statusCode || 500;
   const status = err.status || 'error';
 
-  console.error('ERROR 💥:', err);
+  console.error('ERROR:', err);
 
   res.status(statusCode).json({
     status,

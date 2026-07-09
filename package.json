@@ -25,7 +25,11 @@
     "jsonwebtoken": "^9.0.3",
     "morgan": "^1.11.0",
     "multer": "^2.2.0",
-    "prisma": "^6.19.3"
+    "nodemailer": "^9.0.3",
+    "pdfkit": "^0.19.1",
+    "prisma": "^6.19.3",
+    "qrcode": "^1.5.4",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.4"

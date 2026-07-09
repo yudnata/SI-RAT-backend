@@ -1,10 +1,12 @@
 import jwt from 'jsonwebtoken';
 import { UnauthorizedError, ForbiddenError } from '../utils/errors.js';
 
+import prisma from '../database.js';
+
 /**
  * Verify JWT token middleware
  */
-export const authenticate = (req, res, next) => {
+export const authenticate = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -14,11 +16,22 @@ export const authenticate = (req, res, next) => {
     const token = authHeader.split(' ')[1];
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+    // Verify user exists in database
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.id },
+      select: { id: true, email: true, role: true, namaLengkap: true, area: true }
+    });
+
+    if (!user) {
+      throw new UnauthorizedError('User no longer exists in database');
+    }
+
     req.user = {
-      id: decoded.id,
-      email: decoded.email,
-      role: decoded.role,
-      namaLengkap: decoded.namaLengkap,
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      namaLengkap: user.namaLengkap,
+      area: user.area,
     };
 
     next();

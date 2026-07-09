@@ -16,7 +16,7 @@ router.post('/', authorize('MASYARAKAT'), validate(createSubmissionSchema), subm
 router.get('/', authorize('MASYARAKAT'), submissionController.getMySubmissions);
 router.get('/:id', submissionController.getDetail);
 router.post('/:id/documents', authorize('MASYARAKAT'), uploadSingle('file'), handleUploadError, submissionController.uploadDocument);
-router.get('/:id/download', authorize('MASYARAKAT'), submissionController.downloadDocument);
+router.get('/:id/download', authorize('MASYARAKAT', 'KALING', 'KELURAHAN'), submissionController.downloadDocument);
 
 // ─── Kaling ─────────────────────────────────────────────────────────────────
 router.get('/kaling/pending', authorize('KALING'), submissionController.getKalingPending);

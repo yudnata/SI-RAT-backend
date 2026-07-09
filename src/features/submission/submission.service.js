@@ -1,6 +1,7 @@
 import prisma from '../../common/database.js';
 import { NotFoundError, ValidationError, ForbiddenError } from '../../common/utils/errors.js';
 import { uploadToCloudinary } from '../../common/cloudinary.js';
+import { generateSKD } from '../../common/pdfGenerator.js';
 
 /**
  * Generate unique submission number: SUB-YYYYMMDD-XXXX
@@ -26,10 +27,6 @@ const generateSubmissionNumber = async () => {
 
 // ─── MASYARAKAT ─────────────────────────────────────────────────────────────
 
-/**
- * Create a new submission
- * Determines initial status based on service flow
- */
 export const createSubmission = async (userId, data) => {
   const service = await prisma.service.findUnique({ where: { id: data.serviceId } });
   if (!service) throw new NotFoundError('Layanan tidak ditemukan');
@@ -60,6 +57,60 @@ export const createSubmission = async (userId, data) => {
       user: { select: { id: true, namaLengkap: true, nik: true, email: true } },
     },
   });
+
+  // Auto attach user documents (KTP from profile or KK/others from UserDocument table)
+  const requirements = service.requirements || [];
+  const requirementKeys = service.requirementKeys || [];
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { namaLengkap: true, ktpUrl: true, ktpPublicId: true }
+  });
+
+  const userDocs = await prisma.userDocument.findMany({
+    where: { userId }
+  });
+
+  const docAttachments = [];
+
+  requirementKeys.forEach((key, index) => {
+    const label = requirements[index] || key;
+
+    if (key.toLowerCase() === 'ktp' && user && user.ktpUrl) {
+      docAttachments.push({
+        submissionId: submission.id,
+        documentKey: key,
+        documentLabel: label,
+        fileUrl: user.ktpUrl,
+        filePublicId: user.ktpPublicId || null,
+        fileName: `KTP_${user.namaLengkap.replace(/\s+/g, '')}.jpg`,
+        fileType: 'image/jpeg',
+        fileSize: 1024 * 1024,
+        isAutoAttached: true
+      });
+    } else {
+      const matchDoc = userDocs.find(d => d.documentKey.toLowerCase() === key.toLowerCase());
+      if (matchDoc) {
+        docAttachments.push({
+          submissionId: submission.id,
+          documentKey: key,
+          documentLabel: label,
+          fileUrl: matchDoc.fileUrl,
+          filePublicId: matchDoc.filePublicId || null,
+          fileName: matchDoc.fileName,
+          fileType: matchDoc.fileType,
+          fileSize: matchDoc.fileSize,
+          isAutoAttached: true
+        });
+      }
+    }
+  });
+
+  if (docAttachments.length > 0) {
+    await prisma.submissionDocument.createMany({
+      data: docAttachments
+    });
+  }
 
   // Create timeline entry
   await prisma.submissionTimeline.create({
@@ -168,9 +219,14 @@ export const uploadSubmissionDocument = async (submissionId, userId, file, docum
 /**
  * Get final document URL for download
  */
-export const getDownloadUrl = async (submissionId, userId) => {
+export const getDownloadUrl = async (submissionId, userId, role) => {
+  const where = { id: submissionId, status: 'SELESAI' };
+  if (role === 'MASYARAKAT') {
+    where.userId = userId;
+  }
+
   const submission = await prisma.submission.findFirst({
-    where: { id: submissionId, userId, status: 'SELESAI' },
+    where,
     include: {
       timeline: {
         where: { action: { in: ['SELESAI', 'DIVALIDASI_KELURAHAN', 'DIVERIFIKASI_KALING'] } },
@@ -200,6 +256,10 @@ export const getKalingPending = async (kalingUserId, { page = 1, limit = 10 } = 
     status: 'VERIFIKASI_KALING',
     service: { needsKaling: true },
   };
+
+  if (kalingUser && kalingUser.area) {
+    where.user = { domisili: kalingUser.area };
+  }
 
   const [submissions, total] = await Promise.all([
     prisma.submission.findMany({
@@ -375,7 +435,13 @@ export const getKalingHistory = async (kalingUserId, { page = 1, limit = 10 } = 
  * Get pending submissions for Kelurahan validation
  */
 export const getKelurahanPending = async (kelurahanUserId, { page = 1, limit = 10 } = {}) => {
+  const kelurahanUser = await prisma.user.findUnique({ where: { id: kelurahanUserId } });
+
   const where = { status: 'VERIFIKASI_KELURAHAN' };
+
+  if (kelurahanUser && kelurahanUser.area) {
+    where.user = { kelurahan: kelurahanUser.area };
+  }
 
   const [submissions, total] = await Promise.all([
     prisma.submission.findMany({
@@ -401,16 +467,30 @@ export const getKelurahanPending = async (kelurahanUserId, { page = 1, limit = 1
  * Kelurahan validates/publishes a submission
  * method: 'tte' (with passphrase) or 'upload_fisik' (with file)
  */
-export const kelurahanValidate = async (submissionId, kelurahanUserId, { method, passphrase, note, signedFileBuffer, signedFileName, signedFileMimetype }) => {
+export const kelurahanValidate = async (submissionId, kelurahanUserId, { method, passphrase, note, nomorSurat, signedFileBuffer, signedFileName, signedFileMimetype }) => {
   const submission = await prisma.submission.findUnique({
     where: { id: submissionId },
-    include: { service: true },
+    include: {
+      service: true,
+      user: {
+        select: {
+          namaLengkap: true, nik: true, tempatLahir: true, tanggalLahir: true,
+          jenisKelamin: true, agama: true, pekerjaan: true, alamat: true, domisili: true,
+        },
+      },
+      assignedKaling: { select: { namaLengkap: true, area: true } },
+    },
   });
 
   if (!submission) throw new NotFoundError('Permohonan tidak ditemukan');
   if (submission.status !== 'VERIFIKASI_KELURAHAN') {
     throw new ValidationError('Permohonan tidak dalam status menunggu validasi Kelurahan');
   }
+
+  const kelurahanUser = await prisma.user.findUnique({
+    where: { id: kelurahanUserId },
+    select: { namaLengkap: true, area: true },
+  });
 
   let signedDocumentUrl = null;
 
@@ -423,7 +503,40 @@ export const kelurahanValidate = async (submissionId, kelurahanUserId, { method,
     if (passphrase !== validPassphrase) {
       throw new ValidationError('Passphrase TTE tidak valid');
     }
-    signedDocumentUrl = `https://tte-signed.sirat.id/${submission.submissionNumber}.pdf`;
+
+    // Generate real PDF for supported service templates
+    const serviceSlug = submission.service.slug;
+    const formData = typeof submission.formData === 'string' ? JSON.parse(submission.formData) : (submission.formData || {});
+    const kelurahanArea = kelurahanUser?.area || '';
+    // Extract kelurahan name from "Kelurahan Sesetan" → "Sesetan"
+    const kelurahanName = kelurahanArea.replace(/^Kelurahan\s*/i, '') || 'Sesetan';
+
+    let pdfBuffer = null;
+
+    if (serviceSlug === 'domisili') {
+      pdfBuffer = await generateSKD({
+        submissionNumber: submission.submissionNumber,
+        nomorSurat: nomorSurat || '—',
+        tanggalTerbit: new Date(),
+        pemohon: submission.user,
+        formData,
+        lurah: kelurahanUser,
+        kaling: submission.assignedKaling,
+        kelurahan: kelurahanName,
+        kecamatan: 'Denpasar Selatan',
+        kota: 'Denpasar',
+      });
+    }
+
+    if (pdfBuffer) {
+      const uploadResult = await uploadToCloudinary(pdfBuffer, {
+        folder: `sirat/submissions/${submissionId}/surat-resmi`,
+      });
+      signedDocumentUrl = uploadResult.url;
+    } else {
+      // Fallback for services without PDF template yet
+      signedDocumentUrl = `https://tte-signed.sirat.id/${submission.submissionNumber}.pdf`;
+    }
   } else if (method === 'upload_fisik') {
     if (!signedFileBuffer) {
       throw new ValidationError('File surat fisik wajib diunggah');
@@ -449,7 +562,7 @@ export const kelurahanValidate = async (submissionId, kelurahanUserId, { method,
       submissionId,
       actorId: kelurahanUserId,
       action: 'DIVALIDASI_KELURAHAN',
-      note: note || `Divalidasi oleh Kelurahan menggunakan ${method === 'tte' ? 'TTE/BSrE' : 'Upload Fisik'}`,
+      note: note || `Divalidasi oleh Kelurahan menggunakan ${method === 'tte' ? 'TTE/BSrE' : 'Upload Fisik'}${nomorSurat ? ` | No. Surat: ${nomorSurat}` : ''}`,
       signedDocumentUrl,
       signatureMethod: method,
     },
@@ -472,7 +585,7 @@ export const kelurahanValidate = async (submissionId, kelurahanUserId, { method,
       action: 'KELURAHAN_VALIDATE',
       entityType: 'submission',
       entityId: submissionId,
-      details: { method },
+      details: { method, nomorSurat },
     },
   });
 
@@ -519,17 +632,16 @@ export const kelurahanReject = async (submissionId, kelurahanUserId, reason) => 
   return { status: 'DITOLAK' };
 };
 
-/**
- * Kelurahan letter history
- */
 export const getKelurahanHistory = async (kelurahanUserId, { page = 1, limit = 10 } = {}) => {
+  const kelurahanUser = await prisma.user.findUnique({ where: { id: kelurahanUserId } });
+
   const where = {
     status: { in: ['SELESAI', 'DITOLAK'] },
-    OR: [
-      { assignedKelurahanId: kelurahanUserId },
-      { assignedKelurahanId: { not: null } },
-    ],
   };
+
+  if (kelurahanUser && kelurahanUser.area) {
+    where.user = { kelurahan: kelurahanUser.area };
+  }
 
   const [submissions, total] = await Promise.all([
     prisma.submission.findMany({

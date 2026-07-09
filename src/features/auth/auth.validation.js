@@ -13,10 +13,23 @@ export const registerSchema = Joi.object({
     .messages({ 'any.required': 'Email wajib diisi', 'string.email': 'Format email tidak valid' }),
   noWhatsapp: Joi.string().trim().min(10).max(15).pattern(/^\d+$/).required()
     .messages({ 'any.required': 'Nomor WhatsApp wajib diisi' }),
-  password: Joi.string().min(6).max(128).required()
-    .messages({ 'any.required': 'Password wajib diisi', 'string.min': 'Password minimal 6 karakter' }),
+  password: Joi.string().min(6).max(128).optional(),
   domisili: Joi.string().trim().required()
     .messages({ 'any.required': 'Domisili wajib diisi' }),
+  kelurahan: Joi.string().trim().required()
+    .messages({ 'any.required': 'Kelurahan wajib diisi' }),
+  alamat: Joi.string().trim().required()
+    .messages({ 'any.required': 'Alamat wajib diisi' }),
+  tempatLahir: Joi.string().trim().required()
+    .messages({ 'any.required': 'Tempat lahir wajib diisi' }),
+  tanggalLahir: Joi.string().trim().required()
+    .messages({ 'any.required': 'Tanggal lahir wajib diisi' }),
+  jenisKelamin: Joi.string().trim().valid('Laki-laki', 'Perempuan').required()
+    .messages({ 'any.required': 'Jenis kelamin wajib diisi', 'any.only': 'Jenis kelamin tidak valid' }),
+  agama: Joi.string().trim().required()
+    .messages({ 'any.required': 'Agama wajib diisi' }),
+  pekerjaan: Joi.string().trim().required()
+    .messages({ 'any.required': 'Pekerjaan wajib diisi' }),
 });
 
 export const loginSchema = Joi.object({

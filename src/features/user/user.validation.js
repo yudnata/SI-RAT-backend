@@ -6,7 +6,7 @@ export const updateProfileSchema = Joi.object({
   tempatLahir: Joi.string().trim().max(100),
   tanggalLahir: Joi.string().trim(),
   jenisKelamin: Joi.string().valid('Laki-laki', 'Perempuan'),
-  agama: Joi.string().valid('Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'),
+  agama: Joi.string().valid('Islam', 'Kristen', 'Kristen Protestan', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'),
   pekerjaan: Joi.string().trim().max(100),
   domisili: Joi.string().trim().max(200),
 }).min(1);

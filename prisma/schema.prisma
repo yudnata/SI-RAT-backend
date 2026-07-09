@@ -42,6 +42,7 @@ model User {
   passwordHash  String   @map("password_hash")
   role          Role     @default(MASYARAKAT)
   domisili      String?
+  kelurahan     String?
   alamat        String?
   tempatLahir   String?  @map("tempat_lahir")
   tanggalLahir  String?  @map("tanggal_lahir")
@@ -49,6 +50,8 @@ model User {
   agama         String?
   pekerjaan     String?
   area          String?  // Wilayah for Kaling/Kelurahan
+  ktpUrl        String?  @map("ktp_url")       // Foto KTP dari Cloudinary
+  ktpPublicId   String?  @map("ktp_public_id") // Cloudinary public_id untuk delete
   isActive      Boolean  @default(true) @map("is_active")
   isVerified    Boolean  @default(false) @map("is_verified")
   createdAt     DateTime @default(now()) @map("created_at")

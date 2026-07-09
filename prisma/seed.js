@@ -10,7 +10,6 @@ async function main() {
   // Hash passwords
   const adminPasswordHash = await bcrypt.hash('admin123', SALT_ROUNDS);
   const staffPasswordHash = await bcrypt.hash('staff123', SALT_ROUNDS);
-  const userPasswordHash = await bcrypt.hash('budi123', SALT_ROUNDS);
 
   // 1. Clean database
   await prisma.systemLog.deleteMany({});
@@ -23,9 +22,10 @@ async function main() {
 
   console.log('Database cleaned.');
 
-  // 2. Create Users
+  // 2. Create Staff Accounts Only
+
   // Super Admin
-  const admin = await prisma.user.create({
+  await prisma.user.create({
     data: {
       namaLengkap: 'Super Admin SI-RAT',
       nik: '0000000000000000',
@@ -37,8 +37,8 @@ async function main() {
     },
   });
 
-  // Kelurahan Staff
-  const kelurahan = await prisma.user.create({
+  // Kelurahan Panjer Staff
+  await prisma.user.create({
     data: {
       namaLengkap: 'Lurah Panjer',
       nik: '1111111111111111',
@@ -51,8 +51,8 @@ async function main() {
     },
   });
 
-  // Kaling Staff Tegal
-  const kalingTegal = await prisma.user.create({
+  // Kaling Tegal
+  await prisma.user.create({
     data: {
       namaLengkap: 'Bpk. Herman (Kaling Tegal)',
       nik: '2222222222222222',
@@ -65,8 +65,8 @@ async function main() {
     },
   });
 
-  // Kaling Staff Anyar
-  const kalingAnyar = await prisma.user.create({
+  // Kaling Anyar
+  await prisma.user.create({
     data: {
       namaLengkap: 'Bpk. Darma (Kaling Anyar)',
       nik: '3333333333333333',
@@ -79,49 +79,35 @@ async function main() {
     },
   });
 
-  // Masyarakat User (Budi Santoso)
-  const budi = await prisma.user.create({
+  // Kelurahan Sesetan Staff (Sampel Baru)
+  await prisma.user.create({
     data: {
-      namaLengkap: 'Budi Santoso',
-      nik: '3275012304920005',
-      email: 'budi@sirat.id',
-      noWhatsapp: '081234567890',
-      passwordHash: userPasswordHash,
-      role: 'MASYARAKAT',
-      domisili: 'Banjar Anyar',
-      alamat: 'Jl. Kamboja No. 5, Banjar Anyar, Kel. Panjer, Denpasar',
-      tempatLahir: 'Denpasar',
-      tanggalLahir: '1992-04-12',
-      jenisKelamin: 'Laki-laki',
-      agama: 'Hindu',
-      pekerjaan: 'Karyawan Swasta',
+      namaLengkap: 'Lurah Sesetan',
+      nik: '4444444444444444',
+      email: 'lurah.sesetan@sirat.id',
+      passwordHash: staffPasswordHash,
+      role: 'KELURAHAN',
+      area: 'Kelurahan Sesetan',
       isActive: true,
-      isVerified: true, // Already verified by Lurah
+      isVerified: true,
     },
   });
 
-  // Non-verified Masyarakat User
-  const siti = await prisma.user.create({
+  // Kaling Taman Sari (Sampel Baru)
+  await prisma.user.create({
     data: {
-      namaLengkap: 'Siti Maemunah',
-      nik: '3271044410950001',
-      email: 'siti@sirat.id',
-      noWhatsapp: '081234567891',
-      passwordHash: userPasswordHash,
-      role: 'MASYARAKAT',
-      domisili: 'Banjar Tegal',
-      alamat: 'Jl. Kamboja No. 15, Banjar Tegal, Kel. Panjer, Denpasar',
-      tempatLahir: 'Surabaya',
-      tanggalLahir: '1995-10-10',
-      jenisKelamin: 'Perempuan',
-      agama: 'Islam',
-      pekerjaan: 'Ibu Rumah Tangga',
+      namaLengkap: 'Bpk. Wayan (Kaling Taman Sari)',
+      nik: '5555555555555555',
+      email: 'wayan.kaling@sirat.id',
+      passwordHash: staffPasswordHash,
+      role: 'KALING',
+      area: 'Banjar Taman Sari',
       isActive: true,
-      isVerified: false, // Pending verification
+      isVerified: true,
     },
   });
 
-  console.log('Users created.');
+  console.log('Staff accounts created.');
 
   // 3. Create Services
   const services = [
@@ -369,120 +355,14 @@ async function main() {
   }
 
   console.log('Services seeded.');
-
-  // 4. Create some initial submissions to mock verification screens for testing
-  const skuService = await prisma.service.findUnique({ where: { slug: 'sku' } });
-  const domisiliService = await prisma.service.findUnique({ where: { slug: 'domisili' } });
-  const belumMenikahService = await prisma.service.findUnique({ where: { slug: 'belum_menikah' } });
-  const masihHidupService = await prisma.service.findUnique({ where: { slug: 'masih_hidup' } });
-
-  // Submission 1: SKU for Kaling (from Andi Wijaya - simulated via SITIs account or directly budi)
-  await prisma.submission.create({
-    data: {
-      submissionNumber: 'SUB-20261024-0001',
-      userId: budi.id,
-      serviceId: skuService.id,
-      status: 'VERIFIKASI_KALING',
-      formData: {
-        namaUsaha: 'Warung Makan Bahari',
-        jenisUsaha: 'Kuliner',
-        alamatUsaha: 'Jl. Tukad Badung No. 12, Banjar Tegal',
-        tahunBerdiri: '2020',
-        tempatLahir: 'Denpasar',
-        tanggalLahir: '1995-04-25',
-        jenisKelamin: 'Laki-laki',
-        agama: 'Hindu',
-        pekerjaan: 'Wiraswasta',
-        alamat: 'Jl. Tukad Badung No. 12, Banjar Tegal, Kel. Panjer, Denpasar',
-        keperluan: 'Pengurusan izin usaha warung makan untuk pengajuan KUR BRI',
-      },
-      documents: {
-        create: [
-          { documentKey: 'ktp', documentLabel: 'Fotokopi KTP', fileUrl: 'https://res.cloudinary.com/demo/image/upload/v1580588471/sample.jpg', fileName: 'KTP_AndiWijaya.jpg', fileType: 'image/jpeg', fileSize: 102400 },
-          { documentKey: 'kk', documentLabel: 'Fotokopi KK', fileUrl: 'https://res.cloudinary.com/demo/image/upload/v1580588471/sample.jpg', fileName: 'KK_AndiWijaya.pdf', fileType: 'application/pdf', fileSize: 204800 },
-        ]
-      },
-      timeline: {
-        create: {
-          actorId: budi.id,
-          action: 'DIAJUKAN',
-          note: 'Pengajuan Surat Keterangan Usaha (SKU)'
-        }
-      }
-    }
-  });
-
-  // Submission 2: Domisili for Kaling -> Kelurahan
-  await prisma.submission.create({
-    data: {
-      submissionNumber: 'SUB-20261024-0002',
-      userId: budi.id,
-      serviceId: domisiliService.id,
-      status: 'VERIFIKASI_KELURAHAN',
-      assignedKalingId: kalingAnyar.id,
-      formData: {
-        alamatDomisili: 'Jl. Pulau Saelus Gg. II No. 4, Banjar Anyar, Denpasar',
-        tinggalSejak: '2015-05-10',
-        keperluan: 'Pendaftaran sekolah anak ke SD Negeri setempat',
-        tempatLahir: 'Surabaya',
-        tanggalLahir: '1992-06-03',
-        jenisKelamin: 'Perempuan',
-        agama: 'Islam',
-        pekerjaan: 'Ibu Rumah Tangga',
-        alamat: 'Jl. Pulau Saelus Gg. II No. 4, Banjar Anyar, Kel. Panjer, Denpasar',
-      },
-      documents: {
-        create: [
-          { documentKey: 'ktp', documentLabel: 'Fotokopi KTP', fileUrl: 'https://res.cloudinary.com/demo/image/upload/v1580588471/sample.jpg', fileName: 'KTP_SitiHalimah.jpg', fileType: 'image/jpeg', fileSize: 102400 },
-          { documentKey: 'kk', documentLabel: 'Fotokopi KK', fileUrl: 'https://res.cloudinary.com/demo/image/upload/v1580588471/sample.jpg', fileName: 'KK_SitiHalimah.pdf', fileType: 'application/pdf', fileSize: 204800 },
-        ]
-      },
-      timeline: {
-        createMany: {
-          data: [
-            { actorId: budi.id, action: 'DIAJUKAN', note: 'Pengajuan Domisili', createdAt: new Date(Date.now() - 1000 * 60 * 60) },
-            { actorId: kalingAnyar.id, action: 'DIVERIFIKASI_KALING', note: 'Data lengkap & terverifikasi fisik', signedDocumentUrl: 'https://res.cloudinary.com/demo/image/upload/v1580588471/sample.jpg', signatureMethod: 'upload_fisik', createdAt: new Date(Date.now() - 1000 * 60 * 30) },
-            { actorId: kalingAnyar.id, action: 'DITERUSKAN_KE_KELURAHAN', note: 'Diteruskan ke Kelurahan', createdAt: new Date(Date.now() - 1000 * 60 * 29) }
-          ]
-        }
-      }
-    }
-  });
-
-  // Submission 3: Masih Hidup (Jalur C - langsung Kelurahan)
-  await prisma.submission.create({
-    data: {
-      submissionNumber: 'SUB-20261024-0003',
-      userId: budi.id,
-      serviceId: masihHidupService.id,
-      status: 'VERIFIKASI_KELURAHAN',
-      formData: {
-        keperluan: 'Pencairan dana pensiun bulanan',
-        tempatLahir: 'Denpasar',
-        tanggalLahir: '1950-12-27',
-        jenisKelamin: 'Perempuan',
-        agama: 'Hindu',
-        pekerjaan: 'Pensiunan',
-        alamat: 'Jl. Diponegoro No. 15, Kel. Panjer, Denpasar',
-      },
-      documents: {
-        create: [
-          { documentKey: 'ktp', documentLabel: 'Fotokopi KTP', fileUrl: 'https://res.cloudinary.com/demo/image/upload/v1580588471/sample.jpg', fileName: 'KTP_NiLuhPutuAyu.jpg', fileType: 'image/jpeg', fileSize: 102400 },
-          { documentKey: 'kk', documentLabel: 'Fotokopi KK', fileUrl: 'https://res.cloudinary.com/demo/image/upload/v1580588471/sample.jpg', fileName: 'KK_NiLuhPutuAyu.pdf', fileType: 'application/pdf', fileSize: 204800 },
-        ]
-      },
-      timeline: {
-        create: {
-          actorId: budi.id,
-          action: 'DIAJUKAN',
-          note: 'Pengajuan Surat Keterangan Masih Hidup'
-        }
-      }
-    }
-  });
-
-  console.log('Dummy submissions seeded.');
-  console.log('Seeding finished successfully!');
+  console.log('Staff accounts seeded:');
+  console.log('  [SUPER_ADMIN] admin@sirat.id          / admin123');
+  console.log('  [KELURAHAN]   lurah.panjer@sirat.id   / staff123');
+  console.log('  [KELURAHAN]   lurah.sesetan@sirat.id  / staff123');
+  console.log('  [KALING]      herman.kaling@sirat.id  / staff123');
+  console.log('  [KALING]      darma.kaling@sirat.id   / staff123');
+  console.log('  [KALING]      wayan.kaling@sirat.id   / staff123');
+  console.log('\nSeeding completed.');
 }
 
 main()

@@ -1,8 +1,6 @@
+import './src/common/loadEnv.js';
 import app from './app.js';
-import dotenv from 'dotenv';
 import prisma from './src/common/database.js';
-
-dotenv.config();
 
 const PORT = process.env.PORT || 5000;
 
@@ -12,14 +10,13 @@ async function startServer() {
     // Verify DB Connection
     await prisma.$connect();
     console.log('Successfully connected to database.');
-
-    app.listen(PORT, () => {
-      console.log(`Server is running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
-    });
   } catch (error) {
-    console.error('Failed to start server:', error);
-    process.exit(1);
+    console.error('WARNING: Gagal terhubung ke database. Fitur terkait DB mungkin bermasalah, namun server tetap berjalan:', error.message);
   }
+
+  app.listen(PORT, () => {
+    console.log(`Server is running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+  });
 }
 
 // Handle termination signals

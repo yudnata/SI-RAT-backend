@@ -49,7 +49,7 @@ export const uploadDocument = async (req, res, next) => {
 
 export const downloadDocument = async (req, res, next) => {
   try {
-    const result = await submissionService.getDownloadUrl(req.params.id, req.user.id);
+    const result = await submissionService.getDownloadUrl(req.params.id, req.user.id, req.user.role);
     return success(res, result);
   } catch (error) {
     next(error);
@@ -127,9 +127,10 @@ export const getKelurahanPending = async (req, res, next) => {
 export const kelurahanValidate = async (req, res, next) => {
   try {
     const data = {
-      method: req.body.method,
+      method: req.body.signatureMethod || req.body.method,
       passphrase: req.body.passphrase,
       note: req.body.note,
+      nomorSurat: req.body.nomorSurat,
       signedFileBuffer: req.file?.buffer || null,
       signedFileName: req.file?.originalname || null,
       signedFileMimetype: req.file?.mimetype || null,

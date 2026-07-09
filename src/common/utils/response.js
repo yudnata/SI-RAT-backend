@@ -19,10 +19,21 @@ export const created = (res, data, message = 'Created successfully') => {
 /**
  * Standard paginated response
  */
-export const paginate = (res, { data, total, page, limit }) => {
+export const paginate = (res, result) => {
+  const { total, page, limit, ...rest } = result;
+  
+  let responseData;
+  if ('submissions' in rest) {
+    responseData = { submissions: rest.submissions };
+  } else if ('data' in rest) {
+    responseData = rest.data;
+  } else {
+    responseData = rest;
+  }
+
   return res.status(200).json({
     status: 'success',
-    data,
+    data: responseData,
     pagination: {
       total,
       page,
